@@ -237,20 +237,25 @@ func runGpuIdle() async -> Int32 {
         c.windowShownOverride = hidden ? false : nil
         c.windowDidChangeOcclusionState(Notification(name: NSWindow.didChangeOcclusionStateNotification, object: c.window))
     }
-    func heldFrames() -> String { "\(visible.map { "\(frameFits($0)) \(frameEmptied($0) ? "emptied" : "kept") \(bands($0, perBand: perBand))" })" }
+    func heldFrames() -> String { "\(visible.map { frameEmptied($0) ? "emptied" : "\(frameFits($0)) kept \(bands($0, perBand: perBand))" })" }
     for p in visible { emit(p, "\r\n") }  // a frame now: the swap chain is live
     await sleepMs(300)
     occlude(true)
     await sleepMs(600)
     r.check("window hidden right after a frame: every pane keeps it (3 bands), not emptied",
-            visible.allSatisfy { frameFits($0) && !frameEmptied($0) && bands($0, perBand: perBand) >= 2.5 }, heldFrames())
+            visible.allSatisfy { !frameEmptied($0) && frameFits($0) && bands($0, perBand: perBand) >= 2.5 }, heldFrames())
     occlude(false); unfocusAll()
     _ = await waitFor(3) { visible.allSatisfy(frameFits) }
     await sleepMs(idleRelease)
     occlude(true)
     await sleepMs(600)
     r.check("…and hidden after the idle release",
-            visible.allSatisfy { frameFits($0) && !frameEmptied($0) && bands($0, perBand: perBand) >= 2.5 }, heldFrames())
+            visible.allSatisfy { !frameEmptied($0) && frameFits($0) && bands($0, perBand: perBand) >= 2.5 }, heldFrames())
+    // Closed with the red button, the window is drawn nowhere: nothing to keep a frame for.
+    c.windowKeepsFramesOverride = false
+    occlude(true)
+    r.check("…but a closed window's panes let go of theirs", visible.allSatisfy { frame($0) == nil })
+    c.windowKeepsFramesOverride = nil
     // Out of the window is different: a tab behind another holds no frame, hidden window or not,
     // and the window coming back doesn't start it rendering.
     let behind = c.newTab(a0, program: prog, select: false)
