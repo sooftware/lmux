@@ -400,9 +400,12 @@ public final class LmuxController: NSObject, NSWindowDelegate {
         updateAttention()  // (seen again: the selected row is being looked at)
         let shown = windowShown
         for ws in model.workspaces {
-            // Zoomed: the other panes are out of the window and stay occluded.
+            // Zoomed: the other panes are out of the window and stay occluded. So do tabs behind
+            // another. The panes in the window keep their last frame while it can't be seen.
+            let onScreen = ws === model.selected ? ws.visiblePanes : []
             for p in ws.panes {
-                p.surface.setOcclusion(visible: shown && ws === model.selected && (ws.zoomedPane == nil || p === ws.zoomedPane))
+                let inWindow = onScreen.contains { $0 === p } && (ws.zoomedPane == nil || p === ws.zoomedPane)
+                p.surface.setOcclusion(visible: shown && inWindow, inWindow: inWindow)
             }
         }
     }
@@ -955,7 +958,7 @@ public final class LmuxController: NSObject, NSWindowDelegate {
             let visible = isShown && (zoomed == nil || p === zoomed)
             p.view.showsHeader = ws.isSplit && zoomed == nil
             if let leaf, leaf.hasStrip, isShown { p.view.tabStrip = leaf.strip } else { p.view.tabStrip = nil }
-            p.surface.setOcclusion(visible: windowShown && visible)
+            p.surface.setOcclusion(visible: windowShown && visible, inWindow: visible)
             if visible { scheduleOverlayRefresh(p); showPendingRewindNote(p) }
         }
         root.updateHeader()
